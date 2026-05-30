@@ -243,11 +243,6 @@ namespace PersonalStardust
             cameraHome = mainCamera.transform.position;
             DontDestroyOnLoad(mainCamera.gameObject);
 
-            AudioListener listener = mainCamera.GetComponent<AudioListener>();
-            if (listener == null)
-            {
-                mainCamera.gameObject.AddComponent<AudioListener>();
-            }
         }
 
         private void UpdatePlaying(float dt)
