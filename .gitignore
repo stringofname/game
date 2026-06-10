@@ -7,6 +7,9 @@
 [Uu]ser[Ss]ettings/
 MemoryCaptures/
 Recordings/
+BuildReports/*
+!BuildReports/.gitkeep
+__pycache__/
 
 *.csproj
 *.sln
