@@ -23,21 +23,27 @@ namespace PersonalStardust
         public static Collectible Create(CollectibleKind kind, Vector3 position, GameSettings settings)
         {
             GameObject obj = new GameObject(kind == CollectibleKind.Gem ? "Gem Cluster" : "Star Shard");
-            obj.transform.position = position;
             Collectible collectible = obj.AddComponent<Collectible>();
-            collectible.Initialize(kind, settings);
+            collectible.Configure(kind, position, settings);
             return collectible;
         }
 
-        private void Initialize(CollectibleKind collectibleKind, GameSettings gameSettings)
+        public void Configure(CollectibleKind collectibleKind, Vector3 position, GameSettings gameSettings)
         {
             kind = collectibleKind;
             settings = gameSettings;
-            spawnPosition = transform.position;
+            Age = 0f;
+            gameObject.name = kind == CollectibleKind.Gem ? "Gem Cluster" : "Star Shard";
+            transform.position = position;
+            transform.rotation = Quaternion.identity;
+            spawnPosition = position;
             bobOffset = Random.Range(0f, 10f);
 
-            spriteRenderer = gameObject.AddComponent<SpriteRenderer>();
-            spriteRenderer.sortingOrder = 5;
+            if (spriteRenderer == null)
+            {
+                spriteRenderer = gameObject.AddComponent<SpriteRenderer>();
+                spriteRenderer.sortingOrder = 5;
+            }
 
             if (kind == CollectibleKind.Gem)
             {

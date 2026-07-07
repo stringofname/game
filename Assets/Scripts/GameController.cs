@@ -51,6 +51,10 @@ namespace PersonalStardust
         private Starfield starfield;
         private GameUi ui;
         private AudioLibrary audioLibrary;
+        private Transform poolRoot;
+        private ObjectPool<Collectible> collectiblePool;
+        private ObjectPool<Hazard> hazardPool;
+        private ObjectPool<PowerUp> powerUpPool;
 
         private readonly List<Collectible> collectibles = new List<Collectible>();
         private readonly List<Hazard> hazards = new List<Hazard>();
@@ -91,6 +95,7 @@ namespace PersonalStardust
 
             starfield = Starfield.Create(mainCamera, Settings);
             ui = GameUi.Create(Settings, this);
+            CreateObjectPools();
 
             ShowTitle();
         }
@@ -245,6 +250,30 @@ namespace PersonalStardust
 
         }
 
+        private void CreateObjectPools()
+        {
+            GameObject root = new GameObject("Object Pools");
+            root.transform.SetParent(transform, false);
+            poolRoot = root.transform;
+
+            collectiblePool = new ObjectPool<Collectible>(
+                delegate { return Collectible.Create(CollectibleKind.Star, Vector3.zero, Settings); },
+                CreatePoolContainer("Collectibles"));
+            hazardPool = new ObjectPool<Hazard>(
+                delegate { return Hazard.Create(Vector3.zero, Vector2.zero, 0.4f, Settings, 1); },
+                CreatePoolContainer("Hazards"));
+            powerUpPool = new ObjectPool<PowerUp>(
+                delegate { return PowerUp.Create(PowerUpKind.Shield, Vector3.zero, Settings); },
+                CreatePoolContainer("PowerUps"));
+        }
+
+        private Transform CreatePoolContainer(string name)
+        {
+            GameObject container = new GameObject(name);
+            container.transform.SetParent(poolRoot, false);
+            return container.transform;
+        }
+
         private void UpdatePlaying(float dt)
         {
             timeRemaining -= dt;
@@ -315,7 +344,8 @@ namespace PersonalStardust
         {
             float roll = UnityEngine.Random.value;
             CollectibleKind kind = roll > 0.86f ? CollectibleKind.Gem : CollectibleKind.Star;
-            Collectible collectible = Collectible.Create(kind, RandomPlayablePosition(0.7f), Settings);
+            Collectible collectible = collectiblePool.Get();
+            collectible.Configure(kind, RandomPlayablePosition(0.7f), Settings);
             collectibles.Add(collectible);
         }
 
@@ -344,14 +374,18 @@ namespace PersonalStardust
             Vector3 target = RandomPlayablePosition(0.5f);
             Vector2 velocity = ((Vector2)(target - position)).normalized * UnityEngine.Random.Range(1.5f + wave * 0.18f, 2.4f + wave * 0.28f);
             float radius = UnityEngine.Random.Range(0.34f, 0.58f + wave * 0.035f);
-            hazards.Add(Hazard.Create(position, velocity, radius, Settings, wave));
+            Hazard hazard = hazardPool.Get();
+            hazard.Configure(position, velocity, radius, Settings, wave);
+            hazards.Add(hazard);
         }
 
         private void SpawnPowerUp()
         {
             Array values = Enum.GetValues(typeof(PowerUpKind));
             PowerUpKind kind = (PowerUpKind)values.GetValue(UnityEngine.Random.Range(0, values.Length));
-            powerUps.Add(PowerUp.Create(kind, RandomPlayablePosition(0.8f), Settings));
+            PowerUp powerUp = powerUpPool.Get();
+            powerUp.Configure(kind, RandomPlayablePosition(0.8f), Settings);
+            powerUps.Add(powerUp);
         }
 
         private void UpdateCollectibleContacts()
@@ -379,7 +413,7 @@ namespace PersonalStardust
                     comboTimer = Settings.ComboWindow;
                     ui.PulseScore();
                     audioLibrary.PlayCollect(Mathf.Min(combo, 8));
-                    Destroy(collectible.gameObject);
+                    ReleaseCollectible(collectible);
                     collectibles.RemoveAt(i);
                 }
             }
@@ -417,7 +451,7 @@ namespace PersonalStardust
                         audioLibrary.PlayShield();
                     }
 
-                    Destroy(hazard.gameObject);
+                    ReleaseHazard(hazard);
                     hazards.RemoveAt(i);
 
                     if (player.CurrentHealth <= 0)
@@ -448,7 +482,7 @@ namespace PersonalStardust
                 if (Vector2.Distance(player.transform.position, powerUp.transform.position) <= player.Radius + powerUp.Radius)
                 {
                     ApplyPowerUp(powerUp.Kind);
-                    Destroy(powerUp.gameObject);
+                    ReleasePowerUp(powerUp);
                     powerUps.RemoveAt(i);
                 }
             }
@@ -486,7 +520,7 @@ namespace PersonalStardust
                 {
                     if (collectibles[i] != null)
                     {
-                        Destroy(collectibles[i].gameObject);
+                        ReleaseCollectible(collectibles[i]);
                     }
 
                     collectibles.RemoveAt(i);
@@ -500,7 +534,7 @@ namespace PersonalStardust
                 {
                     if (hazard != null)
                     {
-                        Destroy(hazard.gameObject);
+                        ReleaseHazard(hazard);
                     }
 
                     hazards.RemoveAt(i);
@@ -513,7 +547,7 @@ namespace PersonalStardust
                 {
                     if (powerUps[i] != null)
                     {
-                        Destroy(powerUps[i].gameObject);
+                        ReleasePowerUp(powerUps[i]);
                     }
 
                     powerUps.RemoveAt(i);
@@ -551,7 +585,7 @@ namespace PersonalStardust
             {
                 if (collectibles[i] != null)
                 {
-                    Destroy(collectibles[i].gameObject);
+                    ReleaseCollectible(collectibles[i]);
                 }
             }
 
@@ -559,7 +593,7 @@ namespace PersonalStardust
             {
                 if (hazards[i] != null)
                 {
-                    Destroy(hazards[i].gameObject);
+                    ReleaseHazard(hazards[i]);
                 }
             }
 
@@ -567,7 +601,7 @@ namespace PersonalStardust
             {
                 if (powerUps[i] != null)
                 {
-                    Destroy(powerUps[i].gameObject);
+                    ReleasePowerUp(powerUps[i]);
                 }
             }
 
@@ -580,6 +614,21 @@ namespace PersonalStardust
                 Destroy(player.gameObject);
                 player = null;
             }
+        }
+
+        private void ReleaseCollectible(Collectible collectible)
+        {
+            collectiblePool.Release(collectible);
+        }
+
+        private void ReleaseHazard(Hazard hazard)
+        {
+            hazardPool.Release(hazard);
+        }
+
+        private void ReleasePowerUp(PowerUp powerUp)
+        {
+            powerUpPool.Release(powerUp);
         }
 
         private void UpdateCameraShake(float dt)
@@ -600,6 +649,39 @@ namespace PersonalStardust
             {
                 mainCamera.transform.position = Vector3.Lerp(mainCamera.transform.position, cameraHome, dt * 10f);
                 cameraShakeStrength = 0f;
+            }
+        }
+
+        private sealed class ObjectPool<T> where T : Component
+        {
+            private readonly Stack<T> inactive = new Stack<T>();
+            private readonly Func<T> factory;
+            private readonly Transform container;
+
+            public ObjectPool(Func<T> factory, Transform container)
+            {
+                this.factory = factory;
+                this.container = container;
+            }
+
+            public T Get()
+            {
+                T item = inactive.Count > 0 ? inactive.Pop() : factory();
+                item.transform.SetParent(container, false);
+                item.gameObject.SetActive(true);
+                return item;
+            }
+
+            public void Release(T item)
+            {
+                if (item == null)
+                {
+                    return;
+                }
+
+                item.transform.SetParent(container, false);
+                item.gameObject.SetActive(false);
+                inactive.Push(item);
             }
         }
     }

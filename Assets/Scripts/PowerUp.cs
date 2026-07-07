@@ -23,29 +23,42 @@ namespace PersonalStardust
         public static PowerUp Create(PowerUpKind kind, Vector3 position, GameSettings settings)
         {
             GameObject obj = new GameObject(kind + " PowerUp");
-            obj.transform.position = position;
             PowerUp powerUp = obj.AddComponent<PowerUp>();
-            powerUp.Initialize(kind, settings);
+            powerUp.Configure(kind, position, settings);
             return powerUp;
         }
 
-        private void Initialize(PowerUpKind kind, GameSettings settings)
+        public void Configure(PowerUpKind kind, Vector3 position, GameSettings settings)
         {
             Kind = kind;
+            Age = 0f;
+            gameObject.name = kind + " PowerUp";
+            transform.position = position;
+            transform.rotation = Quaternion.identity;
+            transform.localScale = Vector3.one * 0.62f;
             bobOffset = Random.Range(0f, 10f);
 
-            ringRenderer = gameObject.AddComponent<SpriteRenderer>();
-            ringRenderer.sprite = ProceduralSprites.Ring(96, new Color(1f, 1f, 1f, 0.12f), ColorForKind(kind, settings));
-            ringRenderer.sortingOrder = 6;
-            transform.localScale = Vector3.one * 0.62f;
+            if (ringRenderer == null)
+            {
+                ringRenderer = gameObject.AddComponent<SpriteRenderer>();
+                ringRenderer.sortingOrder = 6;
+            }
 
-            GameObject icon = new GameObject("Icon");
-            icon.transform.SetParent(transform, false);
-            iconRenderer = icon.AddComponent<SpriteRenderer>();
-            iconRenderer.sortingOrder = 7;
+            ringRenderer.sprite = ProceduralSprites.Ring(96, new Color(1f, 1f, 1f, 0.12f), ColorForKind(kind, settings));
+
+            if (iconRenderer == null)
+            {
+                GameObject icon = new GameObject("Icon");
+                icon.transform.SetParent(transform, false);
+                iconRenderer = icon.AddComponent<SpriteRenderer>();
+                iconRenderer.sortingOrder = 7;
+                icon.transform.localScale = Vector3.one * 0.56f;
+            }
+
             iconRenderer.sprite = SpriteForKind(kind, settings);
             iconRenderer.color = Color.white;
-            icon.transform.localScale = Vector3.one * 0.56f;
+            iconRenderer.transform.localPosition = Vector3.zero;
+            iconRenderer.transform.localRotation = Quaternion.identity;
         }
 
         private void Update()
